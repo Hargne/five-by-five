@@ -1,0 +1,4 @@
+<resources>
+  <!-- fēnix 8 uses the Bionic number font, which has more headroom than Roboto. -->
+  <jsonData id="NumberFontTopPadding">0.15</jsonData>
+</resources>

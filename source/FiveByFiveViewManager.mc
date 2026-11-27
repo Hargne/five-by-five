@@ -9,6 +9,7 @@ module FiveByFiveView {
   const WORKOUT_MENU = :WORKOUT_MENU;
   const WORKOUT_EXERCISES_LIST = :WORKOUT_EXERCISES_LIST;
   const EDIT_EXERCISE = :EDIT_EXERCISE;
+  const WARMUP_SELECTION = :WARMUP_SELECTION;
 }
 
 class FiveByFiveMainViewManager {
@@ -80,7 +81,7 @@ class FiveByFiveMainViewManager {
     var option = selectedOption;
 
     if (option == WorkoutMenuOptions.START_WORKOUT) {
-      System.println("Starting workout");
+      transitionTo(FiveByFiveView.WARMUP_SELECTION, WatchUi.SLIDE_LEFT);
     } else if (option == WorkoutMenuOptions.VIEW_EXERCISES) {
       transitionTo(FiveByFiveView.WORKOUT_EXERCISES_LIST, WatchUi.SLIDE_LEFT);
     } else if (option == WorkoutMenuOptions.SWITCH_WORKOUT) {

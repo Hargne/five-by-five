@@ -30,7 +30,16 @@ function getWorkoutOptions(workoutManager) {
   var workoutOptions = [];
   for (var i = 0; i < workouts.size(); i += 1) {
     var workout = workouts[i] as Lang.Dictionary;
-    workoutOptions.add([workout[:name]]);
+    var excercises = workout[:exercises] as Lang.Array;
+    var excerciseNames = "";
+    for (var j = 0; j < excercises.size(); j += 1) {
+      var exercise = excercises[j] as Lang.Dictionary;
+      excerciseNames += exercise[:name];
+      if (j < excercises.size() - 1) {
+        excerciseNames += ", ";
+      }
+    }
+    workoutOptions.add([workout[:name], excerciseNames]);
   }
 
   return workoutOptions;

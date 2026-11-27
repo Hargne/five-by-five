@@ -1,0 +1,4 @@
+<resources>
+  <!-- Fraction of the FONT_NUMBER_* height to nudge digits upward; see InputViewTemplate. -->
+  <jsonData id="NumberFontTopPadding">0.08</jsonData>
+</resources>

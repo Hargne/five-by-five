@@ -94,7 +94,7 @@ mkdir -p "$(dirname "$OUTPUT_PATH")"
 fingerprint() {
   find \
     "$ROOT_DIR/source" \
-    "$ROOT_DIR/resources" \
+    "$ROOT_DIR"/resources* \
     "$ROOT_DIR/manifest.xml" \
     "$ROOT_DIR/monkey.jungle" \
     -type f \
@@ -110,6 +110,7 @@ build_and_run() {
   echo "[$(date '+%H:%M:%S')] Building $OUTPUT_PATH"
   "$MONKEYC" \
     -f "$ROOT_DIR/monkey.jungle" \
+    -d "$DEVICE_ID" \
     -o "$OUTPUT_PATH" \
     -y "$KEY_PATH"
 

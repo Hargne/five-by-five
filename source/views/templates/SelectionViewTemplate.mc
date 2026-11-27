@@ -101,7 +101,15 @@ class SelectionViewTemplate extends WatchUi.View {
       var optionTitleTextHeight = dc.getFontHeight(font);
       var descriptionFont = Graphics.FONT_XTINY;
       var descriptionGap = hasDescription ? 3 : 0;
-      var descriptionTextHeight = hasDescription ? dc.getFontHeight(descriptionFont) : 0;
+      var descriptionText = "";
+      var descriptionTextHeight = 0;
+      if (hasDescription) {
+        // Wrap long descriptions; keep within 80% of the width so text stays inside round screens.
+        var maxDescriptionWidth = width * 0.8;
+        var maxDescriptionHeight = optionHeight - optionTitleTextHeight - descriptionGap;
+        descriptionText = Graphics.fitTextToArea(optionDescription, descriptionFont, maxDescriptionWidth, maxDescriptionHeight, true);
+        descriptionTextHeight = dc.getTextDimensions(descriptionText, descriptionFont)[1];
+      }
       var textBlockHeight = optionTitleTextHeight + descriptionGap + descriptionTextHeight;
       var textY = optionY + ((optionHeight - textBlockHeight) / 2);
       dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
@@ -118,7 +126,7 @@ class SelectionViewTemplate extends WatchUi.View {
           centerX,
           textY + optionTitleTextHeight + descriptionGap,
           descriptionFont,
-          optionDescription,
+          descriptionText,
           Graphics.TEXT_JUSTIFY_CENTER
         );
       }

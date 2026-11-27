@@ -29,11 +29,12 @@ From the project root:
 
 ```bash
 monkeyc -f monkey.jungle \
+  -d <device-id> \
   -o bin/FiveByFive.prg \
   -y /path/to/developer_key.der
 ```
 
-This generates the compiled app in the bin/ directory.
+This generates the compiled app in the bin/ directory. Always pass `-d`: without it, device-specific resources (such as `resources-fenix8/`) are left out.
 
 ### Build Connect IQ Submission Package (.iq)
 
@@ -90,7 +91,7 @@ Then run the watcher in another terminal:
 scripts/dev-sim.sh -d fr245
 ```
 
-The watcher builds `bin/FiveByFive.prg`, deploys it with `monkeydo`, and repeats whenever files in `source/`, `resources/`, `manifest.xml`, or `monkey.jungle` change.
+The watcher builds `bin/FiveByFive.prg`, deploys it with `monkeydo`, and repeats whenever files in `source/`, `resources/` (including device folders like `resources-fenix8/`), `manifest.xml`, or `monkey.jungle` change.
 
 You can also configure it with environment variables:
 
