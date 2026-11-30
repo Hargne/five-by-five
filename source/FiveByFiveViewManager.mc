@@ -10,6 +10,7 @@ module FiveByFiveView {
   const WORKOUT_EXERCISES_LIST = :WORKOUT_EXERCISES_LIST;
   const EDIT_EXERCISE = :EDIT_EXERCISE;
   const WARMUP_SELECTION = :WARMUP_SELECTION;
+  const WARMUP = :WARMUP;
 }
 
 class FiveByFiveMainViewManager {
@@ -18,12 +19,16 @@ class FiveByFiveMainViewManager {
   var _selectWorkoutView;
   var _workoutMenuView;
   var _workoutExercisesListView;
+  var _warmupSelectionView;
+  var _warmupView;
 
   function initialize() {
     _workoutManager = new FiveByFiveWorkoutManager();
     _selectWorkoutView = null;
     _workoutMenuView = null;
     _workoutExercisesListView = null;
+    _warmupSelectionView = null;
+    _warmupView = null;
   }
 
   function getInitialView() {
@@ -66,6 +71,23 @@ class FiveByFiveMainViewManager {
       return _workoutExercisesListView;
     }
 
+    if (viewName == FiveByFiveView.WARMUP_SELECTION) {
+      if (_warmupSelectionView == null) {
+        _warmupSelectionView = new WarmupSelectionView(_workoutManager, method(:onWarmupSelected));
+        _warmupSelectionView.assignOnBackHandler(method(:onWarmupSelectionBack));
+      }
+      return _warmupSelectionView;
+    }
+
+    if (viewName == FiveByFiveView.WARMUP) {
+      if (_warmupView == null) {
+        _warmupView = new WarmupView(method(:onWarmupEnded));
+        _warmupView.assignOnBackHandler(method(:onWarmupBack));
+      }
+      _warmupView.reset();
+      return _warmupView;
+    }
+
     return null;
   }
 
@@ -87,6 +109,27 @@ class FiveByFiveMainViewManager {
     } else if (option == WorkoutMenuOptions.SWITCH_WORKOUT) {
       transitionTo(FiveByFiveView.SELECT_WORKOUT, WatchUi.SLIDE_RIGHT);
     }
+  }
+
+  function onWarmupSelectionBack() {
+    transitionTo(FiveByFiveView.WORKOUT_MENU, WatchUi.SLIDE_RIGHT);
+  }
+
+  function onWarmupSelected(selectedIndex) {
+    if (selectedIndex == 0) {
+      transitionTo(FiveByFiveView.WARMUP, WatchUi.SLIDE_LEFT);
+    } else {
+      transitionTo(FiveByFiveView.WORKOUT_MENU, WatchUi.SLIDE_RIGHT);
+    }
+  }
+
+  function onWarmupBack() {
+    transitionTo(FiveByFiveView.WORKOUT_MENU, WatchUi.SLIDE_RIGHT);
+  }
+
+  function onWarmupEnded() {
+    // The post-warmup workout view doesn't exist yet; return to the menu for now.
+    transitionTo(FiveByFiveView.WORKOUT_MENU, WatchUi.SLIDE_RIGHT);
   }
 
   function onWorkoutExercisesListBack() {
