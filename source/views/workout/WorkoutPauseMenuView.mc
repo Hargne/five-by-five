@@ -3,6 +3,7 @@ using Toybox.Lang;
 module WorkoutPauseMenuOptions {
   const RESUME = :RESUME;
   const SKIP_EXERCISE = :SKIP_EXERCISE;
+  const FAIL_EXERCISE = :FAIL_EXERCISE;
   const CANCEL_WORKOUT = :CANCEL_WORKOUT;
 }
 
@@ -13,6 +14,7 @@ class WorkoutPauseMenuView extends ListMenuViewTemplate {
   const OPTIONS = [
     [WorkoutPauseMenuOptions.RESUME, "Resume"],
     [WorkoutPauseMenuOptions.SKIP_EXERCISE, "Skip Exercise"],
+    [WorkoutPauseMenuOptions.FAIL_EXERCISE, "Fail Exercise"],
     [WorkoutPauseMenuOptions.CANCEL_WORKOUT, "Cancel Workout"]
   ];
 

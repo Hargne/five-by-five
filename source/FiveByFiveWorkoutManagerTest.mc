@@ -111,3 +111,65 @@ function testExercisesToStringJoinsNamesWithCommas(logger as Test.Logger) as Lan
     );
     return true;
 }
+
+// Easy adds one plate increment (2.5 kg for Squat) to every workout containing the exercise.
+(:test)
+function testProgressExerciseAddsIncrement(logger as Test.Logger) as Lang.Boolean {
+    var manager = new FiveByFiveWorkoutManager();
+    manager.setUnit("kg");
+    manager.editExerciseWeight("Squat", 50.0);
+
+    manager.progressExercise("Squat");
+
+    var squatInB = findExerciseByName(manager.getWorkoutByName("B"), "Squat");
+    Test.assertMessage(squatInB[:weight] == 52.5, "Expected 52.5 kg, got " + squatInB[:weight]);
+    return true;
+}
+
+// Two failures keep the weight; the third in a row deloads by 10%, rounded to the
+// nearest increment (102.5 * 0.9 = 92.25 -> 92.5), and resets the count.
+(:test)
+function testThirdFailureInARowDeloads(logger as Test.Logger) as Lang.Boolean {
+    var manager = new FiveByFiveWorkoutManager();
+    manager.setUnit("kg");
+    manager.editExerciseWeight("Squat", 102.5);
+    var squat = findExerciseByName(manager.getWorkoutByName("A"), "Squat");
+
+    Test.assertMessage(!manager.failExercise("Squat"), "First failure should not deload");
+    Test.assertMessage(!manager.failExercise("Squat"), "Second failure should not deload");
+    Test.assertMessage(squat[:weight] == 102.5, "Expected weight kept at 102.5 kg, got " + squat[:weight]);
+
+    Test.assertMessage(manager.failExercise("Squat"), "Third failure should deload");
+    Test.assertMessage(squat[:weight] == 92.5, "Expected deload to 92.5 kg, got " + squat[:weight]);
+    Test.assertMessage(manager.getFailureCount("Squat") == 0, "Expected failure count reset after deload");
+    return true;
+}
+
+// A completed workout (Hard) in between breaks the failure streak.
+(:test)
+function testHoldResetsFailureStreak(logger as Test.Logger) as Lang.Boolean {
+    var manager = new FiveByFiveWorkoutManager();
+    manager.setUnit("kg");
+    manager.editExerciseWeight("Squat", 50.0);
+
+    manager.failExercise("Squat");
+    manager.failExercise("Squat");
+    manager.holdExercise("Squat");
+
+    Test.assertMessage(manager.getFailureCount("Squat") == 0, "Expected Hard to reset the failure count");
+    Test.assertMessage(!manager.failExercise("Squat"), "A failure after Hard should not deload");
+    return true;
+}
+
+// A deload never goes below one plate increment.
+(:test)
+function testDeloadNeverGoesBelowOneIncrement(logger as Test.Logger) as Lang.Boolean {
+    var manager = new FiveByFiveWorkoutManager();
+    manager.setUnit("kg");
+    manager.editExerciseWeight("Squat", 2.5);
+
+    var deloaded = manager.getDeloadWeight("Squat");
+
+    Test.assertMessage(deloaded == 2.5, "Expected 2.5 kg floor, got " + deloaded);
+    return true;
+}

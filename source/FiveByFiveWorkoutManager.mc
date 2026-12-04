@@ -13,6 +13,10 @@ class FiveByFiveWorkoutManager {
   const KG_TO_LB = 2.20462;
   // Plate increments in lb are double the kg ones (2.5 kg -> 5 lb, 5 kg -> 10 lb).
   const LB_INCREMENT_FACTOR = 2.0;
+  // 5x5 deload rule: after this many failed workouts in a row at the same weight,
+  // drop the weight by DELOAD_FACTOR (rounded to the nearest plate increment).
+  const FAILURES_BEFORE_DELOAD = 3;
+  const DELOAD_FACTOR = 0.9;
 
   var _unit = UNIT_KG;
   // Default weights and increments are in kg; they are converted when the unit is lb.
@@ -30,6 +34,9 @@ class FiveByFiveWorkoutManager {
   ];
 
   var _currentWorkout = null;
+  // Failed workouts in a row at the current weight, by exercise name. Any weight
+  // change (progression, deload or a manual edit) resets an exercise's count.
+  var _failures = {};
 
   function initialize() {
     loadSavedData();
@@ -78,6 +85,11 @@ class FiveByFiveWorkoutManager {
       }
     }
 
+    var savedFailures = savedData["failures"];
+    if (savedFailures instanceof Lang.Dictionary) {
+      _failures = savedFailures;
+    }
+
     var lastWorkoutName = savedData["lastWorkout"];
     if (lastWorkoutName != null) {
       // Select the opposite workout if the saved last workout is the same as the currently selected workout.
@@ -101,6 +113,7 @@ class FiveByFiveWorkoutManager {
     Application.Storage.setValue(PROFILE_KEY, {
       "unit" => _unit,
       "weights" => weights,
+      "failures" => _failures,
       "lastWorkout" => lastWorkout
     });
   }
@@ -205,7 +218,78 @@ class FiveByFiveWorkoutManager {
       System.println("Exercise not found: " + exerciseName);
       return;
     }
+    _failures.remove(exerciseName);
     saveData();
+  }
+
+  // The first exercise with this name in any workout (shared exercises like
+  // Squat have the same weight and increment in every workout), or null.
+  function _findExercise(exerciseName) {
+    var allWorkouts = _workouts as Lang.Array;
+    for (var i = 0; i < allWorkouts.size(); i += 1) {
+      var exercises = (allWorkouts[i] as Lang.Dictionary)[:exercises] as Lang.Array;
+      for (var j = 0; j < exercises.size(); j += 1) {
+        var exercise = exercises[j] as Lang.Dictionary;
+        if (exercise[:name].equals(exerciseName)) {
+          return exercise;
+        }
+      }
+    }
+    return null;
+  }
+
+  function getFailureCount(exerciseName) {
+    var count = _failures[exerciseName];
+    return (count == null) ? 0 : count;
+  }
+
+  // Whether failing the exercise once more would trigger a deload.
+  function nextFailureDeloads(exerciseName) {
+    return getFailureCount(exerciseName) + 1 >= FAILURES_BEFORE_DELOAD;
+  }
+
+  // All sets completed and it felt easy: add one plate increment for next time.
+  function progressExercise(exerciseName) {
+    var exercise = _findExercise(exerciseName);
+    if (exercise == null) {
+      return;
+    }
+    editExerciseWeight(exerciseName, exercise[:weight].toFloat() + exercise[:increment].toFloat());
+  }
+
+  // All sets completed but hard: keep the weight. A completed workout still
+  // breaks a failure streak.
+  function holdExercise(exerciseName) {
+    _failures.remove(exerciseName);
+    saveData();
+  }
+
+  // Couldn't complete the sets: keep the weight, and deload after
+  // FAILURES_BEFORE_DELOAD failures in a row. Returns true if it deloaded.
+  function failExercise(exerciseName) {
+    var exercise = _findExercise(exerciseName);
+    if (exercise == null) {
+      return false;
+    }
+
+    var failures = getFailureCount(exerciseName) + 1;
+    if (failures < FAILURES_BEFORE_DELOAD) {
+      _failures[exerciseName] = failures;
+      saveData();
+      return false;
+    }
+
+    editExerciseWeight(exerciseName, getDeloadWeight(exerciseName));
+    return true;
+  }
+
+  // The weight a deload would drop the exercise to: DELOAD_FACTOR of the current
+  // weight, rounded to the nearest increment, and never below one increment.
+  function getDeloadWeight(exerciseName) {
+    var exercise = _findExercise(exerciseName);
+    var increment = exercise[:increment].toFloat();
+    var deloaded = Math.round((exercise[:weight].toFloat() * DELOAD_FACTOR) / increment) * increment;
+    return (deloaded < increment) ? increment : deloaded;
   }
 
   function formatWeight(value) {

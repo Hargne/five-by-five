@@ -15,6 +15,7 @@ module FiveByFiveView {
   const EXERCISE = :EXERCISE;
   const EXERCISE_SETTINGS = :EXERCISE_SETTINGS;
   const EXERCISE_WEIGHT_EDIT = :EXERCISE_WEIGHT_EDIT;
+  const EFFORT = :EFFORT;
   const WORKOUT_PAUSE_MENU = :WORKOUT_PAUSE_MENU;
 }
 
@@ -29,6 +30,7 @@ class FiveByFiveMainViewManager {
   var _restView;
   var _exerciseView;
   var _exerciseSettingsView;
+  var _effortView;
   var _pauseMenuView;
   // The workout view the pause menu was opened from, returned to on Resume.
   var _pausedFromView;
@@ -51,6 +53,7 @@ class FiveByFiveMainViewManager {
     _restView = null;
     _exerciseView = null;
     _exerciseSettingsView = null;
+    _effortView = null;
     _pauseMenuView = null;
     _pausedFromView = null;
     _settingsFromView = null;
@@ -148,6 +151,15 @@ class FiveByFiveMainViewManager {
       return _exerciseSettingsView;
     }
 
+    if (viewName == FiveByFiveView.EFFORT) {
+      if (_effortView == null) {
+        // No Back handler: the question can only be left by answering it.
+        _effortView = new EffortView(_workoutManager, method(:onEffortSelected));
+      }
+      _effortView.setExercise(_currentExercise());
+      return _effortView;
+    }
+
     if (viewName == FiveByFiveView.WORKOUT_PAUSE_MENU) {
       if (_pauseMenuView == null) {
         _pauseMenuView = new WorkoutPauseMenuView(method(:onPauseMenuSelection));
@@ -213,12 +225,11 @@ class FiveByFiveMainViewManager {
   }
 
   // Moves on to a rest before the next set; after the exercise's last set,
-  // before set 1 of the next exercise.
+  // asks how hard it was before moving on to the next exercise.
   function onSetDone() {
-    var exercises = _workoutManager.getCurrentWorkoutExercises();
-    var exercise = exercises[_exerciseIndex] as Lang.Dictionary;
+    var exercise = _currentExercise() as Lang.Dictionary;
     if (_setNumber >= exercise[:sets]) {
-      _goToNextExercise();
+      transitionTo(FiveByFiveView.EFFORT, WatchUi.SLIDE_LEFT);
       return;
     }
     _setNumber += 1;
@@ -270,6 +281,8 @@ class FiveByFiveMainViewManager {
       resumeWorkout();
     } else if (option == WorkoutPauseMenuOptions.SKIP_EXERCISE) {
       skipExercise();
+    } else if (option == WorkoutPauseMenuOptions.FAIL_EXERCISE) {
+      failCurrentExercise();
     } else if (option == WorkoutPauseMenuOptions.CANCEL_WORKOUT) {
       transitionTo(FiveByFiveView.WORKOUT_MENU, WatchUi.SLIDE_RIGHT);
     }
@@ -310,7 +323,31 @@ class FiveByFiveMainViewManager {
     _showWorkoutView(_pausedFromView, WatchUi.SLIDE_IMMEDIATE);
   }
 
+  // Easy adds the exercise's plate increment (the 5x5 progression: 2.5 kg / 5 lb,
+  // 5 kg / 10 lb for deadlift) for next time; Hard keeps the weight; Failed keeps
+  // it too, but three failures in a row deload it by 10%.
+  function onEffortSelected(effort) {
+    var exerciseName = (_currentExercise() as Lang.Dictionary)[:name];
+    if (effort == EffortOptions.EASY) {
+      _workoutManager.progressExercise(exerciseName);
+    } else if (effort == EffortOptions.HARD) {
+      _workoutManager.holdExercise(exerciseName);
+    } else if (effort == EffortOptions.FAILED) {
+      _workoutManager.failExercise(exerciseName);
+    }
+    _goToNextExercise();
+  }
+
+  // Skipping leaves the weight and failure count untouched (e.g. the equipment
+  // was busy), unlike marking the exercise as failed.
   function skipExercise() {
+    _goToNextExercise();
+  }
+
+  // Ends the exercise early as failed, e.g. when it's clear mid-exercise that the
+  // remaining sets won't be completed. Counts the same as "Failed" on the effort screen.
+  function failCurrentExercise() {
+    _workoutManager.failExercise((_currentExercise() as Lang.Dictionary)[:name]);
     _goToNextExercise();
   }
 
