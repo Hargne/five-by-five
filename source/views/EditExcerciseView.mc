@@ -5,7 +5,8 @@ class EditExerciseView extends InputViewTemplate {
   var _exercise as Lang.Dictionary;
   var _onLeave;
 
-  function initialize(workoutManager, onLeave, exercise) {
+  // onLeave is called after saving, onCancel when Back leaves without saving.
+  function initialize(workoutManager, onLeave, exercise, onCancel) {
     _exercise = exercise as Lang.Dictionary;
     _onLeave = onLeave;
 
@@ -14,7 +15,7 @@ class EditExerciseView extends InputViewTemplate {
       FiveByFiveInputType.NUMERIC,
       _exercise[:weight],
       method(:handleSetWeight),
-      onLeave
+      onCancel
     );
     _workoutManager = workoutManager;
     maxValue = 999;

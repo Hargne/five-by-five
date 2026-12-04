@@ -39,7 +39,7 @@ There is no test suite, linter, or single-test runner in this repo — verificat
 
 ### View navigation
 
-`FiveByFiveMainViewManager` (`source/FiveByFiveViewManager.mc`) is the single navigation hub. Views are named by symbols in the `FiveByFiveView` module (`SELECT_WORKOUT`, `WORKOUT_MENU`, `WORKOUT_EXERCISES_LIST`, `EDIT_EXERCISE`, `WARMUP_SELECTION`). Views are lazily created and cached (one instance per view type, reused across visits); `_getViewByName` both constructs the view the first time and refreshes it with current data (`setWorkout(...)`, `setExercises(...)`) on every visit. `transitionTo(viewName, transition)` wraps `WatchUi.switchToView`, always pairing the target view with a fresh `FiveByFiveInputDelegate`. Each screen's "what happens next" logic (where a menu choice or back-press leads) lives in the manager's callback methods (`onWorkoutMenuSelection`, `onWorkoutExercisesListBack`, etc.), not in the view itself — views only report *that* something happened via injected callbacks, not *what should happen next*.
+`FiveByFiveMainViewManager` (`source/FiveByFiveViewManager.mc`) is the single navigation hub. Views are named by symbols in the `FiveByFiveView` module (`SELECT_WORKOUT`, `WORKOUT_MENU`, `WORKOUT_EXERCISES_LIST`, `EDIT_EXERCISE`, `WARMUP_SELECTION`, `WARMUP`, `REST`, `EXERCISE`, `EXERCISE_SETTINGS`, `EXERCISE_WEIGHT_EDIT`, `WORKOUT_PAUSE_MENU`). Views are lazily created and cached (one instance per view type, reused across visits); `_getViewByName` both constructs the view the first time and refreshes it with current data (`setWorkout(...)`, `setExercises(...)`) on every visit. `transitionTo(viewName, transition)` wraps `WatchUi.switchToView`, always pairing the target view with a fresh `FiveByFiveInputDelegate`. Each screen's "what happens next" logic (where a menu choice or back-press leads) lives in the manager's callback methods (`onWorkoutMenuSelection`, `onWorkoutExercisesListBack`, etc.), not in the view itself — views only report *that* something happened via injected callbacks, not *what should happen next*.
 
 `FiveByFiveApp` (`source/FiveByFiveApp.mc`, the `AppBase` entry point) only owns the `FiveByFiveMainViewManager` and delegates `getInitialView()` to it.
 
@@ -49,10 +49,11 @@ All views share one delegate class, `FiveByFiveInputDelegate` (`source/FiveByFiv
 
 ### View templates vs. concrete views
 
-Two reusable base views in `source/views/templates/` do all the rendering; concrete views subclass them and only supply data/behavior:
+Reusable base views in `source/views/templates/` do all the rendering; concrete views subclass them and only supply data/behavior:
 
-- **`SelectionViewTemplate`** — a scrollable list of `[title, description?]` options with one item visually enlarged/focused. Concrete subclasses: `SelectWorkoutView`, `WorkoutMenuView`, `WorkoutExercisesListView`, `WarmupSelectionView`. Subclasses pass static or computed options to `initialize`, call `assignOnSelectHandler`/`assignOnBackHandler`, and translate the selected index/title into a domain action.
-- **`InputViewTemplate`** — a single numeric (or time) value editor with per-digit editing, step preview, and hold-to-fast-forward. `EditExerciseView` is the only current subclass (editing an exercise's weight).
+- **`SelectionViewTemplate`** — a scrollable list of `[title, description?]` options with one item visually enlarged/focused. Concrete subclasses: `SelectWorkoutView`, `WorkoutMenuView`, `WorkoutExercisesListView`, `WarmupSelectionView`, `ExerciseSettingsView`. Subclasses pass static or computed options to `initialize`, call `assignOnSelectHandler`/`assignOnBackHandler`, and translate the selected index/title into a domain action.
+- **`ListMenuViewTemplate`** — a white, title-less menu of plain string options: the selected one large and black in the center, neighbours smaller and gray above/below. With `setBackgroundView` it becomes a drawer that slides in from the right over that view (drawn by calling its `onUpdate`, since Connect IQ cannot layer views), leaving a strip of it visible on the left. Concrete subclass: `WorkoutPauseMenuView` (Back during a workout).
+- **`InputViewTemplate`** — a single numeric (or time) value editor with per-digit editing, step preview, and hold-to-fast-forward. `EditExerciseView` is the only current subclass (editing an exercise's weight, from the exercise list or from the in-workout settings).
 
 When changing rendering/layout behavior shared across screens (fonts, spacing, selection highlight, digit stepping), edit the template, not the concrete view.
 

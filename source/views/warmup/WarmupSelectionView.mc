@@ -13,11 +13,6 @@ class WarmupSelectionView extends SelectionViewTemplate {
   }
 
   function selectWarmup(selectedIndex, selectedOption) {
-    if (selectedIndex == 0) {
-      _workoutManager.selectWorkout("A");
-    } else {
-      _workoutManager.selectWorkout("B");
-    }
     if (_onWarmupSelect != null) {
       _onWarmupSelect.invoke(selectedIndex);
     }

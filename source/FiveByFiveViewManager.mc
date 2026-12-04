@@ -11,6 +11,11 @@ module FiveByFiveView {
   const EDIT_EXERCISE = :EDIT_EXERCISE;
   const WARMUP_SELECTION = :WARMUP_SELECTION;
   const WARMUP = :WARMUP;
+  const REST = :REST;
+  const EXERCISE = :EXERCISE;
+  const EXERCISE_SETTINGS = :EXERCISE_SETTINGS;
+  const EXERCISE_WEIGHT_EDIT = :EXERCISE_WEIGHT_EDIT;
+  const WORKOUT_PAUSE_MENU = :WORKOUT_PAUSE_MENU;
 }
 
 class FiveByFiveMainViewManager {
@@ -21,6 +26,20 @@ class FiveByFiveMainViewManager {
   var _workoutExercisesListView;
   var _warmupSelectionView;
   var _warmupView;
+  var _restView;
+  var _exerciseView;
+  var _exerciseSettingsView;
+  var _pauseMenuView;
+  // The workout view the pause menu was opened from, returned to on Resume.
+  var _pausedFromView;
+  // The workout view the exercise settings were opened from, returned to when they close.
+  var _settingsFromView;
+
+  // Position in the active workout: index into the current workout's exercises
+  // and the 1-based set number of that exercise (the upcoming set while resting,
+  // the current one during the set).
+  var _exerciseIndex;
+  var _setNumber;
 
   function initialize() {
     _workoutManager = new FiveByFiveWorkoutManager();
@@ -29,6 +48,14 @@ class FiveByFiveMainViewManager {
     _workoutExercisesListView = null;
     _warmupSelectionView = null;
     _warmupView = null;
+    _restView = null;
+    _exerciseView = null;
+    _exerciseSettingsView = null;
+    _pauseMenuView = null;
+    _pausedFromView = null;
+    _settingsFromView = null;
+    _exerciseIndex = 0;
+    _setNumber = 1;
   }
 
   function getInitialView() {
@@ -88,6 +115,49 @@ class FiveByFiveMainViewManager {
       return _warmupView;
     }
 
+    if (viewName == FiveByFiveView.REST) {
+      if (_restView == null) {
+        _restView = new RestView(_workoutManager);
+        _restView.assignOnBackHandler(method(:onWorkoutBack));
+        _restView.assignOnRestEndedHandler(method(:onRestEnded));
+        _restView.assignOnOpenSettingsHandler(method(:onOpenExerciseSettings));
+      }
+      var exercises = _workoutManager.getCurrentWorkoutExercises();
+      _restView.startRest(exercises[_exerciseIndex], _setNumber);
+      return _restView;
+    }
+
+    if (viewName == FiveByFiveView.EXERCISE) {
+      if (_exerciseView == null) {
+        _exerciseView = new ExerciseView(_workoutManager);
+        _exerciseView.assignOnBackHandler(method(:onWorkoutBack));
+        _exerciseView.assignOnSetDoneHandler(method(:onSetDone));
+        _exerciseView.assignOnOpenSettingsHandler(method(:onOpenExerciseSettings));
+      }
+      var exercises = _workoutManager.getCurrentWorkoutExercises();
+      _exerciseView.startSet(exercises[_exerciseIndex], _setNumber);
+      return _exerciseView;
+    }
+
+    if (viewName == FiveByFiveView.EXERCISE_SETTINGS) {
+      if (_exerciseSettingsView == null) {
+        _exerciseSettingsView = new ExerciseSettingsView(_workoutManager, method(:onExerciseSettingsSelection));
+        _exerciseSettingsView.assignOnBackHandler(method(:onExerciseSettingsBack));
+      }
+      _exerciseSettingsView.setExercise(_currentExercise());
+      return _exerciseSettingsView;
+    }
+
+    if (viewName == FiveByFiveView.WORKOUT_PAUSE_MENU) {
+      if (_pauseMenuView == null) {
+        _pauseMenuView = new WorkoutPauseMenuView(method(:onPauseMenuSelection));
+        _pauseMenuView.assignOnBackHandler(method(:resumeWorkout));
+      }
+      _pauseMenuView.setSelectedIndex(0);
+      _pauseMenuView.setBackgroundView(_pausedView());
+      return _pauseMenuView;
+    }
+
     return null;
   }
 
@@ -119,7 +189,7 @@ class FiveByFiveMainViewManager {
     if (selectedIndex == 0) {
       transitionTo(FiveByFiveView.WARMUP, WatchUi.SLIDE_LEFT);
     } else {
-      transitionTo(FiveByFiveView.WORKOUT_MENU, WatchUi.SLIDE_RIGHT);
+      startWorkout();
     }
   }
 
@@ -128,8 +198,133 @@ class FiveByFiveMainViewManager {
   }
 
   function onWarmupEnded() {
-    // The post-warmup workout view doesn't exist yet; return to the menu for now.
-    transitionTo(FiveByFiveView.WORKOUT_MENU, WatchUi.SLIDE_RIGHT);
+    startWorkout();
+  }
+
+  // Every set starts with a rest, so the workout begins on the rest screen before set 1 of the first exercise.
+  function startWorkout() {
+    _exerciseIndex = 0;
+    _setNumber = 1;
+    transitionTo(FiveByFiveView.REST, WatchUi.SLIDE_LEFT);
+  }
+
+  function onRestEnded() {
+    transitionTo(FiveByFiveView.EXERCISE, WatchUi.SLIDE_LEFT);
+  }
+
+  // Moves on to a rest before the next set; after the exercise's last set,
+  // before set 1 of the next exercise.
+  function onSetDone() {
+    var exercises = _workoutManager.getCurrentWorkoutExercises();
+    var exercise = exercises[_exerciseIndex] as Lang.Dictionary;
+    if (_setNumber >= exercise[:sets]) {
+      _goToNextExercise();
+      return;
+    }
+    _setNumber += 1;
+    transitionTo(FiveByFiveView.REST, WatchUi.SLIDE_LEFT);
+  }
+
+  function _currentExercise() {
+    var exercises = _workoutManager.getCurrentWorkoutExercises();
+    return exercises[_exerciseIndex];
+  }
+
+  // Opened by holding Up on the rest screen (for the upcoming set) or the exercise screen.
+  function onOpenExerciseSettings() {
+    _settingsFromView = _currentView;
+    transitionTo(FiveByFiveView.EXERCISE_SETTINGS, WatchUi.SLIDE_UP);
+  }
+
+  function onExerciseSettingsBack() {
+    _showWorkoutView(_settingsFromView, WatchUi.SLIDE_DOWN);
+  }
+
+  function onExerciseSettingsSelection(option) {
+    if (option == ExerciseSettingsOptions.WEIGHT) {
+      var editView = new EditExerciseView(_workoutManager, method(:onExerciseWeightSaved), _currentExercise(), method(:onExerciseWeightEditCancelled));
+      WatchUi.switchToView(editView, new FiveByFiveInputDelegate(editView), WatchUi.SLIDE_LEFT);
+      _currentView = FiveByFiveView.EXERCISE_WEIGHT_EDIT;
+    }
+  }
+
+  // The new weight is saved as the exercise's working weight, so it also applies
+  // to future workouts. The rest and exercise views read it from the shared exercise.
+  function onExerciseWeightSaved() {
+    _showWorkoutView(_settingsFromView, WatchUi.SLIDE_DOWN);
+  }
+
+  function onExerciseWeightEditCancelled() {
+    transitionTo(FiveByFiveView.EXERCISE_SETTINGS, WatchUi.SLIDE_RIGHT);
+  }
+
+  // Back from any workout view opens the pause menu.
+  function onWorkoutBack() {
+    _pausedFromView = _currentView;
+    // No slide transition: the menu animates itself in as a drawer over the paused view.
+    transitionTo(FiveByFiveView.WORKOUT_PAUSE_MENU, WatchUi.SLIDE_IMMEDIATE);
+  }
+
+  function onPauseMenuSelection(option) {
+    if (option == WorkoutPauseMenuOptions.RESUME) {
+      resumeWorkout();
+    } else if (option == WorkoutPauseMenuOptions.SKIP_EXERCISE) {
+      skipExercise();
+    } else if (option == WorkoutPauseMenuOptions.CANCEL_WORKOUT) {
+      transitionTo(FiveByFiveView.WORKOUT_MENU, WatchUi.SLIDE_RIGHT);
+    }
+  }
+
+  // The cached instance of the view the pause menu was opened from, or null.
+  function _pausedView() {
+    return _cachedWorkoutView(_pausedFromView);
+  }
+
+  function _cachedWorkoutView(viewName) {
+    if (viewName == FiveByFiveView.REST) {
+      return _restView;
+    }
+    if (viewName == FiveByFiveView.EXERCISE) {
+      return _exerciseView;
+    }
+    return null;
+  }
+
+  // Shows a workout view as it was left. It is shown directly instead of via
+  // transitionTo, which would refresh it (and restart the rest timer).
+  function _showWorkoutView(viewName, transition) {
+    var view = _cachedWorkoutView(viewName);
+    if (view == null) {
+      return;
+    }
+    WatchUi.switchToView(view, new FiveByFiveInputDelegate(view), transition);
+    _currentView = viewName;
+  }
+
+  // Slides the drawer out, then returns to the paused view.
+  function resumeWorkout() {
+    _pauseMenuView.closeDrawer(method(:showPausedView));
+  }
+
+  function showPausedView() {
+    _showWorkoutView(_pausedFromView, WatchUi.SLIDE_IMMEDIATE);
+  }
+
+  function skipExercise() {
+    _goToNextExercise();
+  }
+
+  // Moves on to set 1 of the next exercise, starting with a rest.
+  function _goToNextExercise() {
+    _exerciseIndex += 1;
+    _setNumber = 1;
+
+    if (_exerciseIndex >= _workoutManager.getCurrentWorkoutExercises().size()) {
+      // There is no workout summary view yet; finishing or skipping the last exercise ends the workout.
+      transitionTo(FiveByFiveView.WORKOUT_MENU, WatchUi.SLIDE_RIGHT);
+      return;
+    }
+    transitionTo(FiveByFiveView.REST, WatchUi.SLIDE_LEFT);
   }
 
   function onWorkoutExercisesListBack() {
@@ -141,7 +336,7 @@ class FiveByFiveMainViewManager {
   function onEnterExerciseEdit(exercise) {
     var selectedExercise = exercise as Lang.Dictionary;
     var exerciseName = selectedExercise[:name] as Lang.String;
-    var editExerciseView = new EditExerciseView(_workoutManager, method(:onExitExcerciseEdit), exercise);
+    var editExerciseView = new EditExerciseView(_workoutManager, method(:onExitExcerciseEdit), exercise, method(:onExitExcerciseEdit));
 
     WatchUi.switchToView(editExerciseView, new FiveByFiveInputDelegate(editExerciseView), WatchUi.SLIDE_LEFT);
     _currentView = FiveByFiveView.EDIT_EXERCISE;

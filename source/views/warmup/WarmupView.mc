@@ -59,18 +59,28 @@ class WarmupView extends WatchUi.View {
 
     var titleFont = Graphics.FONT_TINY;
     var elapsedFont = Graphics.FONT_NUMBER_MEDIUM;
+    var hintFont = Graphics.FONT_XTINY;
     var gap = (height * 0.05).toNumber();
 
     var titleHeight = dc.getFontHeight(titleFont);
     var elapsedHeight = dc.getFontHeight(elapsedFont);
-    var blockHeight = titleHeight + gap + elapsedHeight;
+    var hintHeight = dc.getFontHeight(hintFont);
+    var blockHeight = titleHeight + gap + elapsedHeight + gap + hintHeight;
 
     var titleY = centerY - (blockHeight / 2);
     var elapsedY = titleY + titleHeight + gap;
+    var hintY = elapsedY + elapsedHeight + gap;
 
     dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
     dc.drawText(centerX, titleY, titleFont, "Warmup", Graphics.TEXT_JUSTIFY_CENTER);
     dc.drawText(centerX, elapsedY, elapsedFont, getElapsedText(), Graphics.TEXT_JUSTIFY_CENTER);
+
+    dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(centerX, hintY, hintFont, getHintText(), Graphics.TEXT_JUSTIFY_CENTER);
+  }
+
+  function getHintText() {
+    return _isRunning ? "STOP to end" : "START to begin";
   }
 
   function getElapsedText() {
@@ -78,10 +88,7 @@ class WarmupView extends WatchUi.View {
       return "--:--";
     }
 
-    var elapsedSeconds = (System.getTimer() - _startedAt) / 1000;
-    var minutes = elapsedSeconds / 60;
-    var seconds = elapsedSeconds % 60;
-    return minutes.format("%02d") + ":" + seconds.format("%02d");
+    return FiveByFiveTimeFormat.formatElapsed(System.getTimer() - _startedAt);
   }
 
   // The lap key doubles as the device's start/stop button; first press starts
