@@ -2,11 +2,15 @@ using Toybox.Application;
 using Toybox.System;
 using Toybox.Lang;
 using Toybox.Math;
+using Toybox.Time;
 
 class FiveByFiveWorkoutManager {
   const PROFILE_KEY = "five_by_five_profile_v1";
   // Profile key used by earlier versions of the app; read so existing users keep their data.
   const LEGACY_PROFILE_KEY = "stronglifts_5x5_profile_v1";
+  // Saved workouts, oldest first, capped at MAX_HISTORY_ENTRIES to stay within storage limits.
+  const HISTORY_KEY = "five_by_five_history_v1";
+  const MAX_HISTORY_ENTRIES = 50;
 
   const UNIT_KG = "kg";
   const UNIT_LB = "lb";
@@ -37,6 +41,13 @@ class FiveByFiveWorkoutManager {
   // Failed workouts in a row at the current weight, by exercise name. Any weight
   // change (progression, deload or a manual edit) resets an exercise's count.
   var _failures = {};
+
+  // While a workout is in progress: the weights and failure counts from when it
+  // started. Changes made during the workout are kept in memory only (saveData
+  // does nothing), so the workout can be saved or discarded as a whole at the end.
+  var _workoutSnapshot = null;
+  // Per-exercise results of the workout in progress, saved to history on save.
+  var _workoutResults = [];
 
   function initialize() {
     loadSavedData();
@@ -97,7 +108,25 @@ class FiveByFiveWorkoutManager {
     }
   }
 
+  // Persists the profile, unless a workout is in progress (see _workoutSnapshot).
   function saveData() {
+    if (_workoutSnapshot != null) {
+      return;
+    }
+
+    var weights = _currentWeights();
+    var lastWorkout = (_currentWorkout != null) ? (_currentWorkout as Lang.Dictionary)[:name] : null;
+
+    Application.Storage.setValue(PROFILE_KEY, {
+      "unit" => _unit,
+      "weights" => weights,
+      "failures" => _failures,
+      "lastWorkout" => lastWorkout
+    });
+  }
+
+  // Weight of every exercise, by exercise name.
+  function _currentWeights() {
     var weights = {};
     var allWorkouts = _workouts as Lang.Array;
     for (var i = 0; i < allWorkouts.size(); i += 1) {
@@ -107,15 +136,100 @@ class FiveByFiveWorkoutManager {
         weights[exercise[:name]] = exercise[:weight].toFloat();
       }
     }
+    return weights;
+  }
 
-    var lastWorkout = (_currentWorkout != null) ? (_currentWorkout as Lang.Dictionary)[:name] : null;
+  function _copyDictionary(source) {
+    var dictionary = source as Lang.Dictionary;
+    var copy = {};
+    var keys = dictionary.keys();
+    for (var i = 0; i < keys.size(); i += 1) {
+      copy[keys[i]] = dictionary[keys[i]];
+    }
+    return copy;
+  }
 
-    Application.Storage.setValue(PROFILE_KEY, {
-      "unit" => _unit,
-      "weights" => weights,
-      "failures" => _failures,
-      "lastWorkout" => lastWorkout
+  // Starts holding changes in memory until saveWorkout or discardWorkout.
+  function beginWorkout() {
+    _workoutSnapshot = {
+      :weights => _currentWeights(),
+      :failures => _copyDictionary(_failures)
+    };
+    _workoutResults = [];
+  }
+
+  function isWorkoutInProgress() {
+    return _workoutSnapshot != null;
+  }
+
+  // Records how an exercise went, at its weight before any progression or deload.
+  // result is "easy", "hard", "failed" or "skipped".
+  function recordExerciseResult(exerciseName, result) {
+    var exercise = _findExercise(exerciseName);
+    if (exercise == null) {
+      return;
+    }
+    _workoutResults.add({
+      "name" => exerciseName,
+      "weight" => exercise[:weight].toFloat(),
+      "result" => result
     });
+  }
+
+  // Keeps the workout's changes, adds it to the history and selects the other
+  // workout (A <-> B) for next time.
+  function saveWorkout(durationMs) {
+    if (_workoutSnapshot == null) {
+      return;
+    }
+    var workoutName = (_currentWorkout as Lang.Dictionary)[:name] as Lang.String;
+    _addToHistory({
+      "date" => Time.now().value(),
+      "workout" => workoutName,
+      "durationMs" => durationMs,
+      "unit" => _unit,
+      "exercises" => _workoutResults
+    });
+
+    _workoutSnapshot = null;
+    _workoutResults = [];
+    selectWorkout(workoutName.equals("A") ? "B" : "A");
+    saveData();
+  }
+
+  // Drops every change made during the workout (progressions, failures, deloads
+  // and weight edits), restoring the state from when it started.
+  function discardWorkout() {
+    if (_workoutSnapshot == null) {
+      return;
+    }
+    var snapshot = _workoutSnapshot as Lang.Dictionary;
+    var weights = snapshot[:weights] as Lang.Dictionary;
+    var allWorkouts = _workouts as Lang.Array;
+    for (var i = 0; i < allWorkouts.size(); i += 1) {
+      var exercises = (allWorkouts[i] as Lang.Dictionary)[:exercises] as Lang.Array;
+      for (var j = 0; j < exercises.size(); j += 1) {
+        var exercise = exercises[j] as Lang.Dictionary;
+        exercise[:weight] = weights[exercise[:name]];
+      }
+    }
+    _failures = snapshot[:failures];
+    _workoutSnapshot = null;
+    _workoutResults = [];
+  }
+
+  function getHistory() {
+    var history = Application.Storage.getValue(HISTORY_KEY);
+    return (history instanceof Lang.Array) ? history : [];
+  }
+
+  function _addToHistory(entry) {
+    var history = getHistory() as Lang.Array;
+    history.add(entry);
+    if (history.size() > MAX_HISTORY_ENTRIES) {
+      history = history.slice(history.size() - MAX_HISTORY_ENTRIES, null);
+    }
+    Application.Storage.setValue(HISTORY_KEY, history);
   }
 
   function getUnit() {

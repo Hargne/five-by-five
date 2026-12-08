@@ -7,6 +7,7 @@ using Toybox.WatchUi;
 class WarmupView extends WatchUi.View {
   var _onWarmupEnded;
   var _onBack;
+  var _onWarmupStarted;
   var _isRunning;
   var _startedAt;
   var _tickTimer;
@@ -14,6 +15,7 @@ class WarmupView extends WatchUi.View {
   function initialize(onWarmupEnded) {
     _onWarmupEnded = onWarmupEnded;
     _onBack = null;
+    _onWarmupStarted = null;
     _isRunning = false;
     _startedAt = null;
     _tickTimer = new Timer.Timer();
@@ -23,6 +25,11 @@ class WarmupView extends WatchUi.View {
 
   function assignOnBackHandler(onBack) {
     _onBack = onBack;
+  }
+
+  // Called when Start/Stop starts the warmup timer.
+  function assignOnWarmupStartedHandler(onWarmupStarted) {
+    _onWarmupStarted = onWarmupStarted;
   }
 
   // Called every time this view is navigated to, so a new warmup always starts
@@ -79,6 +86,11 @@ class WarmupView extends WatchUi.View {
     dc.drawText(centerX, hintY, hintFont, getHintText(), Graphics.TEXT_JUSTIFY_CENTER);
   }
 
+  // System.getTimer() when the warmup was started, or null if it hasn't been.
+  function getStartedAt() {
+    return _startedAt;
+  }
+
   function getHintText() {
     return _isRunning ? "STOP to end" : "START to begin";
   }
@@ -106,6 +118,10 @@ class WarmupView extends WatchUi.View {
     _startedAt = System.getTimer();
     _tickTimer.start(method(:onTick), 1000, true);
     WatchUi.requestUpdate();
+
+    if (_onWarmupStarted != null) {
+      _onWarmupStarted.invoke();
+    }
   }
 
   function stop() {

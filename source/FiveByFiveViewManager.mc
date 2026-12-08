@@ -17,10 +17,14 @@ module FiveByFiveView {
   const EXERCISE_WEIGHT_EDIT = :EXERCISE_WEIGHT_EDIT;
   const EFFORT = :EFFORT;
   const WORKOUT_PAUSE_MENU = :WORKOUT_PAUSE_MENU;
+  const WORKOUT_COMPLETE = :WORKOUT_COMPLETE;
+  const WORKOUT_SAVE_MENU = :WORKOUT_SAVE_MENU;
 }
 
 class FiveByFiveMainViewManager {
   var _workoutManager;
+  // Records the workout (from the warmup start until Save/Discard) as a Garmin activity.
+  var _activityRecorder;
   var _currentView;
   var _selectWorkoutView;
   var _workoutMenuView;
@@ -32,6 +36,8 @@ class FiveByFiveMainViewManager {
   var _exerciseSettingsView;
   var _effortView;
   var _pauseMenuView;
+  var _workoutCompleteView;
+  var _saveMenuView;
   // The workout view the pause menu was opened from, returned to on Resume.
   var _pausedFromView;
   // The workout view the exercise settings were opened from, returned to when they close.
@@ -42,9 +48,14 @@ class FiveByFiveMainViewManager {
   // the current one during the set).
   var _exerciseIndex;
   var _setNumber;
+  // System.getTimer() when the workout started (including the warmup), and the
+  // workout's duration once it is complete.
+  var _workoutStartedAt;
+  var _workoutDurationMs;
 
   function initialize() {
     _workoutManager = new FiveByFiveWorkoutManager();
+    _activityRecorder = new FiveByFiveActivityRecorder();
     _selectWorkoutView = null;
     _workoutMenuView = null;
     _workoutExercisesListView = null;
@@ -55,10 +66,14 @@ class FiveByFiveMainViewManager {
     _exerciseSettingsView = null;
     _effortView = null;
     _pauseMenuView = null;
+    _workoutCompleteView = null;
+    _saveMenuView = null;
     _pausedFromView = null;
     _settingsFromView = null;
     _exerciseIndex = 0;
     _setNumber = 1;
+    _workoutStartedAt = 0;
+    _workoutDurationMs = 0;
   }
 
   function getInitialView() {
@@ -113,6 +128,7 @@ class FiveByFiveMainViewManager {
       if (_warmupView == null) {
         _warmupView = new WarmupView(method(:onWarmupEnded));
         _warmupView.assignOnBackHandler(method(:onWarmupBack));
+        _warmupView.assignOnWarmupStartedHandler(method(:onWarmupStarted));
       }
       _warmupView.reset();
       return _warmupView;
@@ -170,6 +186,24 @@ class FiveByFiveMainViewManager {
       return _pauseMenuView;
     }
 
+    if (viewName == FiveByFiveView.WORKOUT_COMPLETE) {
+      if (_workoutCompleteView == null) {
+        _workoutCompleteView = new WorkoutCompleteView(method(:onWorkoutCompleteDone));
+      }
+      _workoutCompleteView.setResult((_workoutManager.getCurrentWorkout() as Lang.Dictionary)[:name], _workoutDurationMs);
+      return _workoutCompleteView;
+    }
+
+    if (viewName == FiveByFiveView.WORKOUT_SAVE_MENU) {
+      if (_saveMenuView == null) {
+        _saveMenuView = new WorkoutSaveMenuView(method(:onSaveMenuSelection));
+        _saveMenuView.assignOnBackHandler(method(:closeSaveMenu));
+        _saveMenuView.setBackgroundView(_workoutCompleteView);
+      }
+      _saveMenuView.setSelectedIndex(0);
+      return _saveMenuView;
+    }
+
     return null;
   }
 
@@ -201,32 +235,52 @@ class FiveByFiveMainViewManager {
     if (selectedIndex == 0) {
       transitionTo(FiveByFiveView.WARMUP, WatchUi.SLIDE_LEFT);
     } else {
-      startWorkout();
+      startWorkout(System.getTimer());
     }
   }
 
+  // Leaving the warmup abandons the workout, so its recording is thrown away.
   function onWarmupBack() {
+    _activityRecorder.discard();
     transitionTo(FiveByFiveView.WORKOUT_MENU, WatchUi.SLIDE_RIGHT);
   }
 
+  // The warmup counts towards the workout's duration.
+  function onWarmupStarted() {
+    _activityRecorder.start(_currentWorkoutName());
+  }
+
   function onWarmupEnded() {
-    startWorkout();
+    _activityRecorder.addLap();
+    startWorkout(_warmupView.getStartedAt());
   }
 
   // Every set starts with a rest, so the workout begins on the rest screen before set 1 of the first exercise.
-  function startWorkout() {
+  // startedAt (a System.getTimer() value) is when the warmup started, or now if there was none.
+  function startWorkout(startedAt) {
     _exerciseIndex = 0;
     _setNumber = 1;
+    _workoutStartedAt = startedAt;
+    _workoutManager.beginWorkout();
+    // Already running if the workout started with a warmup.
+    _activityRecorder.start(_currentWorkoutName());
     transitionTo(FiveByFiveView.REST, WatchUi.SLIDE_LEFT);
   }
 
+  function _currentWorkoutName() {
+    return (_workoutManager.getCurrentWorkout() as Lang.Dictionary)[:name];
+  }
+
+  // Each rest and each set is its own lap in the recorded activity.
   function onRestEnded() {
+    _activityRecorder.addLap();
     transitionTo(FiveByFiveView.EXERCISE, WatchUi.SLIDE_LEFT);
   }
 
   // Moves on to a rest before the next set; after the exercise's last set,
   // asks how hard it was before moving on to the next exercise.
   function onSetDone() {
+    _activityRecorder.addLap();
     var exercise = _currentExercise() as Lang.Dictionary;
     if (_setNumber >= exercise[:sets]) {
       transitionTo(FiveByFiveView.EFFORT, WatchUi.SLIDE_LEFT);
@@ -284,6 +338,9 @@ class FiveByFiveMainViewManager {
     } else if (option == WorkoutPauseMenuOptions.FAIL_EXERCISE) {
       failCurrentExercise();
     } else if (option == WorkoutPauseMenuOptions.CANCEL_WORKOUT) {
+      // Undoes any progression already recorded for earlier exercises.
+      _workoutManager.discardWorkout();
+      _activityRecorder.discard();
       transitionTo(FiveByFiveView.WORKOUT_MENU, WatchUi.SLIDE_RIGHT);
     }
   }
@@ -329,10 +386,13 @@ class FiveByFiveMainViewManager {
   function onEffortSelected(effort) {
     var exerciseName = (_currentExercise() as Lang.Dictionary)[:name];
     if (effort == EffortOptions.EASY) {
+      _workoutManager.recordExerciseResult(exerciseName, "easy");
       _workoutManager.progressExercise(exerciseName);
     } else if (effort == EffortOptions.HARD) {
+      _workoutManager.recordExerciseResult(exerciseName, "hard");
       _workoutManager.holdExercise(exerciseName);
     } else if (effort == EffortOptions.FAILED) {
+      _workoutManager.recordExerciseResult(exerciseName, "failed");
       _workoutManager.failExercise(exerciseName);
     }
     _goToNextExercise();
@@ -341,13 +401,16 @@ class FiveByFiveMainViewManager {
   // Skipping leaves the weight and failure count untouched (e.g. the equipment
   // was busy), unlike marking the exercise as failed.
   function skipExercise() {
+    _workoutManager.recordExerciseResult((_currentExercise() as Lang.Dictionary)[:name], "skipped");
     _goToNextExercise();
   }
 
   // Ends the exercise early as failed, e.g. when it's clear mid-exercise that the
   // remaining sets won't be completed. Counts the same as "Failed" on the effort screen.
   function failCurrentExercise() {
-    _workoutManager.failExercise((_currentExercise() as Lang.Dictionary)[:name]);
+    var exerciseName = (_currentExercise() as Lang.Dictionary)[:name];
+    _workoutManager.recordExerciseResult(exerciseName, "failed");
+    _workoutManager.failExercise(exerciseName);
     _goToNextExercise();
   }
 
@@ -357,11 +420,46 @@ class FiveByFiveMainViewManager {
     _setNumber = 1;
 
     if (_exerciseIndex >= _workoutManager.getCurrentWorkoutExercises().size()) {
-      // There is no workout summary view yet; finishing or skipping the last exercise ends the workout.
-      transitionTo(FiveByFiveView.WORKOUT_MENU, WatchUi.SLIDE_RIGHT);
+      // Finishing, failing or skipping the last exercise completes the workout.
+      _workoutDurationMs = System.getTimer() - _workoutStartedAt;
+      _activityRecorder.stop();
+      transitionTo(FiveByFiveView.WORKOUT_COMPLETE, WatchUi.SLIDE_LEFT);
       return;
     }
     transitionTo(FiveByFiveView.REST, WatchUi.SLIDE_LEFT);
+  }
+
+  // Start/Stop or Back on the complete screen opens the save menu; the workout
+  // can only be left by saving or discarding it.
+  function onWorkoutCompleteDone() {
+    // No slide transition: the menu animates itself in as a drawer over the complete screen.
+    transitionTo(FiveByFiveView.WORKOUT_SAVE_MENU, WatchUi.SLIDE_IMMEDIATE);
+  }
+
+  function closeSaveMenu() {
+    _saveMenuView.closeDrawer(method(:showWorkoutComplete));
+  }
+
+  function showWorkoutComplete() {
+    transitionTo(FiveByFiveView.WORKOUT_COMPLETE, WatchUi.SLIDE_IMMEDIATE);
+  }
+
+  // Both options end the app.
+  function onSaveMenuSelection(option) {
+    if (option == WorkoutSaveMenuOptions.SAVE) {
+      _workoutManager.saveWorkout(_workoutDurationMs);
+      _activityRecorder.save();
+    } else if (option == WorkoutSaveMenuOptions.DISCARD) {
+      _workoutManager.discardWorkout();
+      _activityRecorder.discard();
+    }
+    System.exit();
+  }
+
+  // The app is closing some other way than Save/Discard (e.g. the system closed it):
+  // an unsaved recording is thrown away, like the workout's other changes.
+  function onAppStop() {
+    _activityRecorder.discard();
   }
 
   function onWorkoutExercisesListBack() {

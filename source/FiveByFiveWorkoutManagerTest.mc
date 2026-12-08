@@ -173,3 +173,47 @@ function testDeloadNeverGoesBelowOneIncrement(logger as Test.Logger) as Lang.Boo
     Test.assertMessage(deloaded == 2.5, "Expected 2.5 kg floor, got " + deloaded);
     return true;
 }
+
+// Discarding a workout undoes the progressions and failures recorded during it.
+(:test)
+function testDiscardWorkoutRestoresWeightsAndFailures(logger as Test.Logger) as Lang.Boolean {
+    var manager = new FiveByFiveWorkoutManager();
+    manager.setUnit("kg");
+    manager.editExerciseWeight("Squat", 50.0);
+    manager.editExerciseWeight("Bench Press", 40.0);
+    manager.selectWorkout("A");
+
+    manager.beginWorkout();
+    manager.progressExercise("Squat");
+    manager.failExercise("Bench Press");
+    manager.discardWorkout();
+
+    var squatInB = findExerciseByName(manager.getWorkoutByName("B"), "Squat");
+    Test.assertMessage(squatInB[:weight] == 50.0, "Expected Squat back at 50.0 kg, got " + squatInB[:weight]);
+    Test.assertMessage(manager.getFailureCount("Bench Press") == 0, "Expected Bench Press failure discarded");
+    Test.assertMessage(!manager.isWorkoutInProgress(), "Expected no workout in progress after discard");
+    return true;
+}
+
+// Saving keeps the workout's changes and selects the other workout for next time.
+(:test)
+function testSaveWorkoutKeepsChangesAndSelectsOtherWorkout(logger as Test.Logger) as Lang.Boolean {
+    var manager = new FiveByFiveWorkoutManager();
+    manager.setUnit("kg");
+    manager.editExerciseWeight("Squat", 50.0);
+    manager.selectWorkout("A");
+
+    manager.beginWorkout();
+    manager.recordExerciseResult("Squat", "easy");
+    manager.progressExercise("Squat");
+    manager.saveWorkout(1800000);
+
+    var squat = findExerciseByName(manager.getWorkoutByName("A"), "Squat");
+    Test.assertMessage(squat[:weight] == 52.5, "Expected Squat kept at 52.5 kg, got " + squat[:weight]);
+    Test.assertMessage(manager.getCurrentWorkout()[:name].equals("B"), "Expected workout B selected next");
+    var history = manager.getHistory();
+    var lastEntry = history[history.size() - 1];
+    Test.assertMessage(lastEntry["workout"].equals("A"), "Expected history entry for workout A");
+    Test.assertMessage(lastEntry["exercises"][0]["weight"] == 50.0, "Expected history to record the weight lifted (50.0 kg)");
+    return true;
+}

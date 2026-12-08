@@ -96,10 +96,8 @@ class FiveByFiveInputDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
+    // Start/Stop. (handleLapPress is named after the old Lap mapping; it means "advance".)
     function _isLapKey(key) {
-        if ((WatchUi has :KEY_LAP) && (key == WatchUi.KEY_LAP)) {
-            return true;
-        }
         if ((WatchUi has :KEY_ENTER) && (key == WatchUi.KEY_ENTER)) {
             return true;
         }
@@ -113,7 +111,12 @@ class FiveByFiveInputDelegate extends WatchUi.BehaviorDelegate {
         return (WatchUi has :KEY_UP) && (key == WatchUi.KEY_UP);
     }
 
+    // While an activity is recording, the Back/Lap button reports as KEY_LAP
+    // instead of KEY_ESC, so it counts as Back too.
     function _isBackKey(key) {
+        if ((WatchUi has :KEY_LAP) && (key == WatchUi.KEY_LAP)) {
+            return true;
+        }
         if ((WatchUi has :KEY_ESC) && (key == WatchUi.KEY_ESC)) {
             return true;
         }

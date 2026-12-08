@@ -14,6 +14,7 @@ class FiveByFiveApp extends Application.AppBase {
     }
 
     function onStop(state) {
+        _viewManager.onAppStop();
     }
 
     function getInitialView() {
