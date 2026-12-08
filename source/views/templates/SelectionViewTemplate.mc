@@ -133,6 +133,15 @@ class SelectionViewTemplate extends WatchUi.View {
 
       optionY += optionHeight + _separatorHeight;
     }
+
+    // When the list ends above the bottom of the screen (short lists, or the last
+    // option selected), fill the rest with white so the options area continues to
+    // the bottom instead of showing the black background. optionY is now just past
+    // the last option's separator, so the empty area reads like an empty row.
+    if (optionY < height) {
+      dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_WHITE);
+      dc.fillRectangle(0, optionY, width, height - optionY);
+    }
   }
 
   function _getOptionTitle(option) {
