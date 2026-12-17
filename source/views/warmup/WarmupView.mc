@@ -103,9 +103,8 @@ class WarmupView extends WatchUi.View {
     return FiveByFiveTimeFormat.formatElapsed(System.getTimer() - _startedAt);
   }
 
-  // The lap key doubles as the device's start/stop button; first press starts
-  // the warmup, the next press while running ends it.
-  function handleLapPress() {
+  // Start/Stop: the first press starts the warmup, the next press while running ends it.
+  function handleStartStopPress() {
     if (!_isRunning) {
       start();
       return;

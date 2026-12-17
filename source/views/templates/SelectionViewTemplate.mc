@@ -174,7 +174,7 @@ class SelectionViewTemplate extends WatchUi.View {
     WatchUi.requestUpdate();
   }
 
-  function handleLapPress() {
+  function handleStartStopPress() {
     if (_onSelect == null) {
       return;
     }

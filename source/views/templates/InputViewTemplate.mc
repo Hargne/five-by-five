@@ -209,7 +209,7 @@ class InputViewTemplate extends WatchUi.View {
     return newValue;
   }
 
-  function handleLapPress() {
+  function handleStartStopPress() {
     if (_currentlyEditingPartIndex < _parts.size() - 1) {
       _currentlyEditingPartIndex += 1;
       WatchUi.requestUpdate();

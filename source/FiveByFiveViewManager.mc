@@ -488,7 +488,7 @@ class FiveByFiveMainViewManager {
   function onEnterExerciseEdit(exercise) {
     var selectedExercise = exercise as Lang.Dictionary;
     var exerciseName = selectedExercise[:name] as Lang.String;
-    var editExerciseView = new EditExerciseView(_workoutManager, method(:onExitExcerciseEdit), exercise, method(:onExitExcerciseEdit));
+    var editExerciseView = new EditExerciseView(_workoutManager, method(:onExitExerciseEdit), exercise, method(:onExitExerciseEdit));
 
     WatchUi.switchToView(editExerciseView, new FiveByFiveInputDelegate(editExerciseView), WatchUi.SLIDE_LEFT);
     _currentView = FiveByFiveView.EDIT_EXERCISE;
@@ -496,7 +496,7 @@ class FiveByFiveMainViewManager {
     System.println("Starting edit for exercise: " + exerciseName);
   }
 
-  function onExitExcerciseEdit() {
+  function onExitExerciseEdit() {
     transitionTo(FiveByFiveView.WORKOUT_EXERCISES_LIST, WatchUi.SLIDE_RIGHT);
   }
 

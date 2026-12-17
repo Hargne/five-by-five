@@ -23,8 +23,8 @@ class FiveByFiveInputDelegate extends WatchUi.BehaviorDelegate {
     function onKeyPressed(keyEvent) as Lang.Boolean {
         var key = keyEvent.getKey();
 
-        if (_isLapKey(key)) {
-            _view.handleLapPress();
+        if (_isStartStopKey(key)) {
+            _view.handleStartStopPress();
             return true;
         }
 
@@ -96,8 +96,8 @@ class FiveByFiveInputDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Start/Stop. (handleLapPress is named after the old Lap mapping; it means "advance".)
-    function _isLapKey(key) {
+    // Start/Stop, the "advance" button on every screen.
+    function _isStartStopKey(key) {
         if ((WatchUi has :KEY_ENTER) && (key == WatchUi.KEY_ENTER)) {
             return true;
         }

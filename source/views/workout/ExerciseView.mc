@@ -78,7 +78,7 @@ class ExerciseView extends WatchUi.View {
     dc.drawText(centerX, weightY, weightFont, _workoutManager.getExerciseWeight(exercise), Graphics.TEXT_JUSTIFY_CENTER);
   }
 
-  function handleLapPress() {
+  function handleStartStopPress() {
     if (_onSetDone != null) {
       _onSetDone.invoke();
     }

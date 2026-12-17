@@ -145,7 +145,7 @@ class RestView extends WatchUi.View {
     return [ascent - capHeight, ascent];
   }
 
-  function handleLapPress() {
+  function handleStartStopPress() {
     if (_onRestEnded != null) {
       _onRestEnded.invoke();
     }

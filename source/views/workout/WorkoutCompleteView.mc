@@ -52,7 +52,7 @@ class WorkoutCompleteView extends WatchUi.View {
     dc.drawText(centerX, titleY + titleHeight, subtitleFont, "Complete", Graphics.TEXT_JUSTIFY_CENTER);
   }
 
-  function handleLapPress() {
+  function handleStartStopPress() {
     _onDone.invoke();
   }
 

@@ -232,7 +232,7 @@ class ListMenuViewTemplate extends WatchUi.View {
     WatchUi.requestUpdate();
   }
 
-  function handleLapPress() {
+  function handleStartStopPress() {
     if (_isAnimating() || _onSelect == null) {
       return;
     }
