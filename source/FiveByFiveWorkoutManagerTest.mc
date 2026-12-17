@@ -145,32 +145,46 @@ function testThirdFailureInARowDeloads(logger as Test.Logger) as Lang.Boolean {
     return true;
 }
 
-// A completed workout (Hard) in between breaks the failure streak.
+// Hard adds half an increment (1.25 kg for Squat) and, as a completed workout,
+// breaks the failure streak.
 (:test)
-function testHoldResetsFailureStreak(logger as Test.Logger) as Lang.Boolean {
+function testHardAddsHalfIncrementAndResetsFailureStreak(logger as Test.Logger) as Lang.Boolean {
     var manager = new FiveByFiveWorkoutManager();
     manager.setUnit("kg");
-    manager.editExerciseWeight("Squat", 50.0);
+    manager.editExerciseWeight("Squat", 60.0);
 
     manager.failExercise("Squat");
     manager.failExercise("Squat");
-    manager.holdExercise("Squat");
+    manager.progressExerciseSlowly("Squat");
 
+    var squat = findExerciseByName(manager.getWorkoutByName("A"), "Squat");
+    Test.assertMessage(squat[:weight] == 61.25, "Expected 61.25 kg, got " + squat[:weight]);
     Test.assertMessage(manager.getFailureCount("Squat") == 0, "Expected Hard to reset the failure count");
     Test.assertMessage(!manager.failExercise("Squat"), "A failure after Hard should not deload");
     return true;
 }
 
-// A deload never goes below one plate increment.
 (:test)
-function testDeloadNeverGoesBelowOneIncrement(logger as Test.Logger) as Lang.Boolean {
+function testFormatWeightQuarterKilo(logger as Test.Logger) as Lang.Boolean {
     var manager = new FiveByFiveWorkoutManager();
     manager.setUnit("kg");
-    manager.editExerciseWeight("Squat", 2.5);
 
-    var deloaded = manager.getDeloadWeight("Squat");
+    var text = manager.formatWeight(61.25);
 
-    Test.assertMessage(deloaded == 2.5, "Expected 2.5 kg floor, got " + deloaded);
+    Test.assertMessage(text.equals("61.25 kg"), "Expected '61.25 kg', got '" + text + "'");
+    return true;
+}
+
+// A deload never goes below the empty bar (22.5 * 0.9 = 20.25 -> 20, and 20 stays 20).
+(:test)
+function testDeloadNeverGoesBelowEmptyBar(logger as Test.Logger) as Lang.Boolean {
+    var manager = new FiveByFiveWorkoutManager();
+    manager.setUnit("kg");
+    manager.editExerciseWeight("Overhead Press", 20.0);
+
+    var deloaded = manager.getDeloadWeight("Overhead Press");
+
+    Test.assertMessage(deloaded == 20.0, "Expected the 20 kg bar as the floor, got " + deloaded);
     return true;
 }
 

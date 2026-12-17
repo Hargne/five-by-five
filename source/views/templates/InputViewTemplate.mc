@@ -22,7 +22,10 @@ class InputViewTemplate extends WatchUi.View {
   var _parts = [];
   var _currentlyEditingPartIndex = 0;
   var _decimalPlaces = 1;
-  var _decimalStep = 5;
+  // How far one Up/Down press moves the decimal part, in units of the last
+  // decimal place (e.g. 25 with 2 places steps by 0.25). Null steps by the digit
+  // being edited (0.1 for the first decimal).
+  var _decimalStepUnits = null;
 
   var _editFont = Graphics.FONT_NUMBER_HOT;
   var _nonEditFont = Graphics.FONT_NUMBER_MILD;
@@ -191,7 +194,8 @@ class InputViewTemplate extends WatchUi.View {
       integerPart += direction;
     } else {
       // Only the decimal part changes; it stops at 0 and 9 instead of carrying into the integer.
-      decimalUnits += direction * Math.pow(10, _decimalPlaces - _currentlyEditingPartIndex).toNumber();
+      var stepUnits = (_decimalStepUnits != null) ? _decimalStepUnits : Math.pow(10, _decimalPlaces - _currentlyEditingPartIndex).toNumber();
+      decimalUnits += direction * stepUnits;
       if (decimalUnits < 0 || decimalUnits >= unitsPerInteger) {
         return null;
       }

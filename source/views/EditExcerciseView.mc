@@ -19,6 +19,13 @@ class EditExerciseView extends InputViewTemplate {
     );
     _workoutManager = workoutManager;
     maxValue = 999;
+
+    // "Hard" adds half an increment, which in kg gives weights like 61.25 kg,
+    // so kg weights are edited in quarter-kilo steps (lb halves stay at 0.5).
+    if ("kg".equals(workoutManager.getUnit())) {
+      _decimalPlaces = 2;
+      _decimalStepUnits = 25;
+    }
   }
 
   function handleSetWeight(newWeight) {

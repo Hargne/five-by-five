@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string id="AppName">FiveByFive</string>
+
+    <!-- Labels for the Garmin Connect activity fields (see resources/fitContributions). -->
+    <string id="FitSquatLabel">Squat</string>
+    <string id="FitBenchPressLabel">Bench Press</string>
+    <string id="FitBarbellRowLabel">Barbell Row</string>
+    <string id="FitOverheadPressLabel">Overhead Press</string>
+    <string id="FitDeadliftLabel">Deadlift</string>
+    <string id="FitKgUnit">kg</string>
+    <string id="FitLbUnit">lb</string>
 </resources>

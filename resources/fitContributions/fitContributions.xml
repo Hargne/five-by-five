@@ -1,0 +1,18 @@
+<resources>
+    <!-- Summary fields shown on the Garmin Connect activity page: the weight
+         lifted per exercise. Labels and units are fixed per field, so there is
+         one field per exercise and unit: ids 0-4 in kg, 10-14 in lb.
+         Ids must match FiveByFiveActivityRecorder.FIELD_IDS (+ LB_FIELD_ID_OFFSET). -->
+    <fitContributions>
+        <fitField id="0" displayInActivitySummary="true" sortOrder="0" dataLabel="@Strings.FitSquatLabel" unitLabel="@Strings.FitKgUnit" />
+        <fitField id="1" displayInActivitySummary="true" sortOrder="1" dataLabel="@Strings.FitBenchPressLabel" unitLabel="@Strings.FitKgUnit" />
+        <fitField id="2" displayInActivitySummary="true" sortOrder="2" dataLabel="@Strings.FitBarbellRowLabel" unitLabel="@Strings.FitKgUnit" />
+        <fitField id="3" displayInActivitySummary="true" sortOrder="3" dataLabel="@Strings.FitOverheadPressLabel" unitLabel="@Strings.FitKgUnit" />
+        <fitField id="4" displayInActivitySummary="true" sortOrder="4" dataLabel="@Strings.FitDeadliftLabel" unitLabel="@Strings.FitKgUnit" />
+        <fitField id="10" displayInActivitySummary="true" sortOrder="5" dataLabel="@Strings.FitSquatLabel" unitLabel="@Strings.FitLbUnit" />
+        <fitField id="11" displayInActivitySummary="true" sortOrder="6" dataLabel="@Strings.FitBenchPressLabel" unitLabel="@Strings.FitLbUnit" />
+        <fitField id="12" displayInActivitySummary="true" sortOrder="7" dataLabel="@Strings.FitBarbellRowLabel" unitLabel="@Strings.FitLbUnit" />
+        <fitField id="13" displayInActivitySummary="true" sortOrder="8" dataLabel="@Strings.FitOverheadPressLabel" unitLabel="@Strings.FitLbUnit" />
+        <fitField id="14" displayInActivitySummary="true" sortOrder="9" dataLabel="@Strings.FitDeadliftLabel" unitLabel="@Strings.FitLbUnit" />
+    </fitContributions>
+</resources>

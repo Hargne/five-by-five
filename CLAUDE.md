@@ -71,7 +71,7 @@ One per-device sizing quirk: Garmin's built-in number fonts report a `getFontHei
 
 ### Activity recording
 
-`FiveByFiveActivityRecorder` (`source/FiveByFiveActivityRecorder.mc`) records the workout as a Strength Training activity that syncs to Garmin Connect. The view manager starts it when the warmup timer starts (or at `startWorkout` without a warmup), adds a lap at every warmup/rest/set boundary, stops the timer on the complete screen, and saves or discards it together with the workout (Save/Discard, Cancel Workout, leaving the warmup, or the app stopping). Connect IQ can't write Garmin's native strength set data, so Connect shows laps, not its exercise/set table.
+`FiveByFiveActivityRecorder` (`source/FiveByFiveActivityRecorder.mc`) records the workout as a Strength Training activity that syncs to Garmin Connect. The view manager starts it when the warmup timer starts (or at `startWorkout` without a warmup), adds a lap at every warmup/rest/set boundary, stops the timer on the complete screen, and saves or discards it together with the workout (Save/Discard, Cancel Workout, leaving the warmup, or the app stopping). Connect IQ can't write Garmin's native strength set data, so Connect shows laps, not its exercise/set table. The weight lifted per exercise is added as custom session fields (`FitContributor`): labels and units are fixed per field in `resources/fitContributions/fitContributions.xml` (one field per exercise per unit, ids 0-4 kg and 10-14 lb), which must stay in sync with `FIELD_IDS` in the recorder. A new exercise needs a field in both units plus its label string.
 
 ### Resources and multi-device support
 

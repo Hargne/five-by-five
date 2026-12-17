@@ -247,7 +247,11 @@ class FiveByFiveMainViewManager {
 
   // The warmup counts towards the workout's duration.
   function onWarmupStarted() {
-    _activityRecorder.start(_currentWorkoutName());
+    _startRecording();
+  }
+
+  function _startRecording() {
+    _activityRecorder.start(_currentWorkoutName(), _workoutManager.getCurrentWorkoutExercises(), _workoutManager.getUnit());
   }
 
   function onWarmupEnded() {
@@ -263,7 +267,7 @@ class FiveByFiveMainViewManager {
     _workoutStartedAt = startedAt;
     _workoutManager.beginWorkout();
     // Already running if the workout started with a warmup.
-    _activityRecorder.start(_currentWorkoutName());
+    _startRecording();
     transitionTo(FiveByFiveView.REST, WatchUi.SLIDE_LEFT);
   }
 
@@ -381,8 +385,8 @@ class FiveByFiveMainViewManager {
   }
 
   // Easy adds the exercise's plate increment (the 5x5 progression: 2.5 kg / 5 lb,
-  // 5 kg / 10 lb for deadlift) for next time; Hard keeps the weight; Failed keeps
-  // it too, but three failures in a row deload it by 10%.
+  // 5 kg / 10 lb for deadlift) for next time; Hard adds half of it, to slow down
+  // before stalling; Failed keeps the weight, but three failures in a row deload it by 10%.
   function onEffortSelected(effort) {
     var exerciseName = (_currentExercise() as Lang.Dictionary)[:name];
     if (effort == EffortOptions.EASY) {
@@ -390,7 +394,7 @@ class FiveByFiveMainViewManager {
       _workoutManager.progressExercise(exerciseName);
     } else if (effort == EffortOptions.HARD) {
       _workoutManager.recordExerciseResult(exerciseName, "hard");
-      _workoutManager.holdExercise(exerciseName);
+      _workoutManager.progressExerciseSlowly(exerciseName);
     } else if (effort == EffortOptions.FAILED) {
       _workoutManager.recordExerciseResult(exerciseName, "failed");
       _workoutManager.failExercise(exerciseName);
@@ -447,6 +451,7 @@ class FiveByFiveMainViewManager {
   // Both options end the app.
   function onSaveMenuSelection(option) {
     if (option == WorkoutSaveMenuOptions.SAVE) {
+      _addResultsToRecording();
       _workoutManager.saveWorkout(_workoutDurationMs);
       _activityRecorder.save();
     } else if (option == WorkoutSaveMenuOptions.DISCARD) {
@@ -454,6 +459,18 @@ class FiveByFiveMainViewManager {
       _activityRecorder.discard();
     }
     System.exit();
+  }
+
+  // Shows the weight lifted per exercise on the Garmin Connect activity page.
+  // Skipped exercises are left out.
+  function _addResultsToRecording() {
+    var results = _workoutManager.getWorkoutResults() as Lang.Array;
+    for (var i = 0; i < results.size(); i += 1) {
+      var result = results[i] as Lang.Dictionary;
+      if (!"skipped".equals(result["result"])) {
+        _activityRecorder.setExerciseWeight(result["name"], result["weight"]);
+      }
+    }
   }
 
   // The app is closing some other way than Save/Discard (e.g. the system closed it):

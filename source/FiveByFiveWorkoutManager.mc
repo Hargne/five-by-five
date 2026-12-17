@@ -21,6 +21,12 @@ class FiveByFiveWorkoutManager {
   // drop the weight by DELOAD_FACTOR (rounded to the nearest plate increment).
   const FAILURES_BEFORE_DELOAD = 3;
   const DELOAD_FACTOR = 0.9;
+  // "Hard" progresses by this fraction of the exercise's increment (1.25 kg / 2.5 lb,
+  // 2.5 kg / 5 lb for deadlift), to slow down before stalling.
+  const HARD_INCREMENT_FACTOR = 0.5;
+  // An empty Olympic bar; a deload never goes below it.
+  const BAR_WEIGHT_KG = 20.0;
+  const BAR_WEIGHT_LB = 45.0;
 
   var _unit = UNIT_KG;
   // Default weights and increments are in kg; they are converted when the unit is lb.
@@ -156,6 +162,11 @@ class FiveByFiveWorkoutManager {
       :failures => _copyDictionary(_failures)
     };
     _workoutResults = [];
+  }
+
+  // The results recorded so far in the workout in progress (see recordExerciseResult).
+  function getWorkoutResults() {
+    return _workoutResults;
   }
 
   function isWorkoutInProgress() {
@@ -371,11 +382,14 @@ class FiveByFiveWorkoutManager {
     editExerciseWeight(exerciseName, exercise[:weight].toFloat() + exercise[:increment].toFloat());
   }
 
-  // All sets completed but hard: keep the weight. A completed workout still
-  // breaks a failure streak.
-  function holdExercise(exerciseName) {
-    _failures.remove(exerciseName);
-    saveData();
+  // All sets completed but hard: add half an increment for next time, to slow
+  // progression down before the lift stalls.
+  function progressExerciseSlowly(exerciseName) {
+    var exercise = _findExercise(exerciseName);
+    if (exercise == null) {
+      return;
+    }
+    editExerciseWeight(exerciseName, exercise[:weight].toFloat() + (exercise[:increment].toFloat() * HARD_INCREMENT_FACTOR));
   }
 
   // Couldn't complete the sets: keep the weight, and deload after
@@ -398,17 +412,35 @@ class FiveByFiveWorkoutManager {
   }
 
   // The weight a deload would drop the exercise to: DELOAD_FACTOR of the current
-  // weight, rounded to the nearest increment, and never below one increment.
+  // weight, rounded to the nearest increment, and never below the empty bar (or
+  // the current weight, if that is already lighter than the bar).
   function getDeloadWeight(exerciseName) {
     var exercise = _findExercise(exerciseName);
+    var weight = exercise[:weight].toFloat();
     var increment = exercise[:increment].toFloat();
-    var deloaded = Math.round((exercise[:weight].toFloat() * DELOAD_FACTOR) / increment) * increment;
-    return (deloaded < increment) ? increment : deloaded;
+    var deloaded = Math.round((weight * DELOAD_FACTOR) / increment) * increment;
+    var floor = getBarWeight();
+    if (weight < floor) {
+      floor = weight;
+    }
+    return (deloaded < floor) ? floor : deloaded;
   }
 
+  function getBarWeight() {
+    return UNIT_LB.equals(_unit) ? BAR_WEIGHT_LB : BAR_WEIGHT_KG;
+  }
+
+  // Up to two decimals (half increments give e.g. 61.25 kg), without trailing zeros.
   function formatWeight(value) {
-    var w = value.toFloat();
-    var text = (w == w.toNumber()) ? w.toNumber().toString() : w.format("%.1f");
+    var text = value.toFloat().format("%.2f");
+    if (text.find(".") != null) {
+      while (text.substring(text.length() - 1, null).equals("0")) {
+        text = text.substring(0, text.length() - 1);
+      }
+      if (text.substring(text.length() - 1, null).equals(".")) {
+        text = text.substring(0, text.length() - 1);
+      }
+    }
     return text + " " + _unit;
   }
 

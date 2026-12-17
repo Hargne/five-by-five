@@ -16,6 +16,7 @@
         <iq:permissions>
             <iq:uses-permission id="Fit" />
             <iq:uses-permission id="Sensor" />
+            <iq:uses-permission id="FitContributor" />
         </iq:permissions>
         <iq:languages>
             <iq:language>eng</iq:language>
